@@ -1478,7 +1478,7 @@ address = 0x03982F
 size = 30
 
 [[table]]
-name = "face_portrait_pointers"  # 3 bytes per face index (the party record's second byte; 00 Goku, 01 Piccolo, 09 Gohan, 0A Krillin, 0B Tien, 0C Yamcha, 0D Chiaotzu, 50 Vegeta, 61 Dende), the 24-bit address of the compressed set (word, then bank byte); read by 01:CA98 for the corner faces of the field menu (menus.md, "Corner faces")
+name = "face_portrait_pointers"  # 3 bytes per face index (the party record's second byte), the 24-bit address of the compressed set; read by 01:CA98 (menus.md, "Corner faces")
 address = 0x02A3B4
 size = 315
 
@@ -1488,9 +1488,19 @@ address = 0x02A4EF
 size = 120
 
 [[table]]
+name = "face_portrait_halves"  # one bit per face index (0..104), least significant bit first; read at 01:CA13
+address = 0x02A57C
+size = 14
+
+[[table]]
 name = "object_portrait_halves"   # one bit per object id (0..39), least significant bit first: which of the two pictures of the object's shared set it shows (menus.md, "Portraits")
 address = 0x02A58F
 size = 5
+
+[[table]]
+name = "face_portrait_palettes"  # a word per face index: the address in bank $09 of its 16-colour palette
+address = 0x02A284
+size = 210
 
 [[table]]
 name = "object_portrait_palettes"   # a word per object id (0..39): the address in bank $09 of its 16-colour palette (menus.md, "Portraits")

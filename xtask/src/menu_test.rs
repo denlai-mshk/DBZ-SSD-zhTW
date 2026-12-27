@@ -2591,7 +2591,7 @@ const RUNTIME_HELP: [u8; 4] = [10, 11, 27, 28];
 /// The objects with no price: the original's price box holds a kanji mark there, which the menu does not draw yet.
 const NO_PRICE: [u8; 11] = [23, 24, 26, 32, 33, 34, 35, 36, 37, 38, 39];
 /// The characters whose corner face is not measured yet (Nail, Tsumuri and Maima: no party seen with them).
-const UNSEEN_FACES: [usize; 3] = [8, 9, 10];
+const UNSEEN_FACES: [usize; 1] = [8];
 
 /// The pictures, prices and help the item and corner menus show, checked against the ROM: every object has its
 /// picture and a help text with no placeholder in it, and every character with a measured face has its corner

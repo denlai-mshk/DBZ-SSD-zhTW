@@ -114,9 +114,8 @@ fn the_halves_are_the_ones_the_original_draws_in_its_picture_box() {
     }
 }
 
-/// The face indexes the field menu's corner faces use (measured on the field menu): the first picture of
-/// a set, or the second for the indexes the second-picture list gives.
-const FACES: [(u8, u8); 9] = [
+/// The face indexes used in the HD menus and the half of the set each shows.
+const FACES: [(u8, u8); 11] = [
     (0x00, 0),
     (0x01, 0),
     (0x09, 1),
@@ -124,23 +123,25 @@ const FACES: [(u8, u8); 9] = [
     (0x0B, 0),
     (0x0C, 1),
     (0x0D, 0),
+    (0x23, 1),
+    (0x24, 0),
     (0x50, 1),
     (0x61, 1),
 ];
 
 #[test]
 #[ignore = "needs the ROM"]
-fn every_measured_face_is_a_picture_in_the_corner_palette_and_its_half() {
+fn every_menu_face_is_a_picture_in_the_corner_palette_and_its_half() {
     let rom = rom();
     let view = RomView::new(&rom).unwrap();
     let corner = object_portrait(view, 28).unwrap().palette;
-    let piccolo = object_portrait(view, 29).unwrap().palette;
+    let green = object_portrait(view, 29).unwrap().palette;
     for (face, half) in FACES {
         let portrait = ssd_catalogue::face_portrait(view, face)
             .unwrap_or_else(|e| panic!("face {face:02X}: {e}"));
         assert_eq!(portrait.pixels.len(), 32 * 32, "face {face:02X}");
         assert!(portrait.pixels.iter().any(|&index| index != 0), "face {face:02X}: a picture");
-        let expected = if face == 0x01 { piccolo } else { corner };
+        let expected = if matches!(face, 0x01 | 0x23 | 0x24 | 0x61) { green } else { corner };
         assert_eq!(portrait.palette, expected, "face {face:02X}: its corner palette");
         assert_eq!(portrait.half, half, "face {face:02X}: its half");
     }
@@ -162,7 +163,7 @@ fn the_corner_faces_of_goku_and_piccolo_are_the_pictures_of_their_objects() {
 
 #[test]
 #[ignore = "needs the ROM"]
-fn each_character_has_the_face_index_the_field_menu_draws_for_it() {
+fn the_menu_labels_have_the_face_indexes_for_the_playable_characters() {
     let rom = rom();
     let catalogue = ssd_catalogue::Catalogue::from_rom(&rom).unwrap();
     let labels = ssd_catalogue::menu_labels(&catalogue);
@@ -179,8 +180,8 @@ fn each_character_has_the_face_index_the_field_menu_draws_for_it() {
             Some(0x0D),
             Some(0x50),
             None,
-            None,
-            None,
+            Some(0x23),
+            Some(0x24),
             Some(0x61),
         ]
     );

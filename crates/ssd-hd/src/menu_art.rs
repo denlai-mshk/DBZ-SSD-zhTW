@@ -59,28 +59,40 @@ impl Pack {
     }
 
     /// The art of the picture made of `characters` in the colours of `row`, read from the pack, or
-    /// `None` when the pack has none for those characters (or its file cannot be read).
+    /// `None` when the pack has no readable, visible art for those characters.
     #[must_use]
     pub fn menu_picture(
         &self,
         characters: &[[u16; 16]],
         row: &[[u8; 3]; 16],
     ) -> Option<MenuPicture> {
-        let (picture, _) = *self.pictures_of_characters(characters, row).first()?;
-        let bytes = std::fs::read(self.dir.join(&picture.art)).ok()?;
-        let (width, height, rgba) = crate::png::read_rgba(&bytes).ok()?;
-        let image = Image::new(width as usize, height as usize, rgba);
-        if image.width == 0 || image.height == 0 {
-            return None;
+        for (picture, _) in self.pictures_of_characters(characters, row) {
+            let path = self.dir.join(&picture.art);
+            let Ok(bytes) = std::fs::read(&path).inspect_err(|error| {
+                log::warn!("cannot read HD menu picture {}: {error}", path.display());
+            }) else {
+                continue;
+            };
+            let Ok((width, height, rgba)) = crate::png::read_rgba(&bytes).inspect_err(|error| {
+                log::warn!("cannot decode HD menu picture {}: {error}", path.display());
+            }) else {
+                continue;
+            };
+            if !rgba.as_chunks::<4>().0.iter().any(|pixel| pixel[3] != 0) {
+                log::warn!("HD menu picture {} is fully transparent", path.display());
+                continue;
+            }
+            let image = Image::new(width as usize, height as usize, rgba);
+            let drawn = crate::art::recolour_to(&image, &picture.palette, row);
+            return Some(MenuPicture {
+                name: picture.name.clone(),
+                width: drawn.width,
+                height: drawn.height,
+                recoloured: drawn.rgba != image.rgba,
+                rgba: drawn.rgba,
+            });
         }
-        let drawn = crate::art::recolour_to(&image, &picture.palette, row);
-        Some(MenuPicture {
-            name: picture.name.clone(),
-            width: drawn.width,
-            height: drawn.height,
-            recoloured: drawn.rgba != image.rgba,
-            rgba: drawn.rgba,
-        })
+        None
     }
 }
 
@@ -218,5 +230,23 @@ mod tests {
             order.iter().map(|(p, _)| p.name.as_str()).collect::<Vec<_>>(),
             ["red", "green"]
         );
+    }
+
+    #[test]
+    fn a_transparent_hd_portrait_does_not_hide_the_faces_other_art_or_original_pixels() {
+        let dir = tempfile::tempdir().unwrap();
+        let pack = pack(
+            dir.path(),
+            &[
+                ("blank-nearest", 0, [0, 255, 0], [0, 200, 0, 0]),
+                ("visible", 0, [255, 0, 0], [200, 0, 0, 255]),
+                ("blank-only", 1, [0, 255, 0], [0, 200, 0, 0]),
+            ],
+        );
+        let row = row([0, 255, 0]);
+        let face = pack.menu_picture(&half(0), &row).unwrap();
+        assert_eq!(face.name, "visible");
+        assert_eq!(face.rgba[3], 255);
+        assert!(pack.menu_picture(&half(1), &row).is_none(), "draw the original face instead");
     }
 }

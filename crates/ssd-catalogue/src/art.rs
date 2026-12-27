@@ -27,20 +27,10 @@ const TILES: usize = 32;
 const PICTURE: [usize; 16] = [0, 1, 2, 3, 16, 17, 18, 19, 4, 5, 6, 7, 20, 21, 22, 23];
 /// The tiles of the second picture of a set, in the same arrangement.
 const SECOND_PICTURE: [usize; 16] = [8, 9, 10, 11, 24, 25, 26, 27, 12, 13, 14, 15, 28, 29, 30, 31];
-/// The bank of the palettes (the pointers of `object_portrait_palettes` are its words).
+/// The bank of the palettes named by the object and face palette tables.
 const PALETTE_BANK: u8 = 0x09;
-/// The bank of the picture pointers is the third byte of each entry of `object_portrait_pointers`.
+/// The bank of a picture pointer is the third byte of its entry.
 const PICTURE_ENTRY: u32 = 3;
-/// The face indexes whose corner face is the second picture of their set (measured in video memory on the
-/// field menu: Gohan, Krillin, Yamcha, Vegeta and Dende); the other faces show the first picture.
-const SECOND_FACE_PICTURES: [u8; 5] = [0x09, 0x0A, 0x0C, 0x50, 0x61];
-/// The object whose palette a corner face is drawn with: the colour row 6 of the field menu, which holds object 28's
-/// palette, for every face measured on the Namek party and on Goku.
-const FACE_PALETTE_OBJECT: u8 = 28;
-/// Piccolo's corner face is drawn in object 29's palette instead (colour row 7 of the field menu, measured on the
-/// starting party with Piccolo in the second corner).
-const PICCOLO_FACE: u8 = 0x01;
-const PICCOLO_PALETTE_OBJECT: u8 = 29;
 
 /// The picture of an object: palette indexes of its pixels, and its palette.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -118,10 +108,10 @@ impl Reader<'_> {
     }
 }
 
-/// Which half of its set object `object` shows: its bit of `object_portrait_halves`.
-fn half_of(rom: RomView<'_>, object: u8) -> Result<u8, CatalogueError> {
-    let byte = rom.u8(d::OBJECT_PORTRAIT_HALVES + u32::from(object / 8))?;
-    Ok((byte >> (object % 8)) & 1)
+/// Which half of its set an object or face shows: its bit in the corresponding table.
+fn half_of(rom: RomView<'_>, table: u32, index: u8) -> Result<u8, CatalogueError> {
+    let byte = rom.u8(table + u32::from(index / 8))?;
+    Ok((byte >> (index % 8)) & 1)
 }
 
 /// The picture of an object: its set (the second picture when its half bit is set), in its palette.
@@ -134,13 +124,12 @@ pub fn object_portrait(rom: RomView<'_>, object: u8) -> Result<Portrait, Catalog
     let bank = rom.u8(entry + 2)?;
     let set = lz_decode(rom, rom.pointer(entry, bank)?)?;
     let palette = rom.pointer(d::OBJECT_PORTRAIT_PALETTES + 2 * u32::from(object), PALETTE_BANK)?;
-    let half = half_of(rom, object)?;
+    let half = half_of(rom, d::OBJECT_PORTRAIT_HALVES, object)?;
     let cells = if half == 0 { &PICTURE } else { &SECOND_PICTURE };
     picture(rom, &set, ("object_portrait_pointers", object), palette, cells, half)
 }
 
-/// The corner face of face index `face` (`face_portrait_pointers`): the first or second picture of its set, as
-/// [`SECOND_FACE_PICTURES`] gives, in the palette every corner face is drawn with.
+/// The corner face of face index `face`, in the half and palette named by the ROM's face tables.
 ///
 /// # Errors
 ///
@@ -155,11 +144,8 @@ pub fn face_portrait(rom: RomView<'_>, face: u8) -> Result<Portrait, CatalogueEr
     let entry = d::FACE_PORTRAIT_POINTERS + PICTURE_ENTRY * u32::from(face);
     let bank = rom.u8(entry + 2)?;
     let set = lz_decode(rom, rom.pointer(entry, bank)?)?;
-    let palette_object =
-        if face == PICCOLO_FACE { PICCOLO_PALETTE_OBJECT } else { FACE_PALETTE_OBJECT };
-    let palette =
-        rom.pointer(d::OBJECT_PORTRAIT_PALETTES + 2 * u32::from(palette_object), PALETTE_BANK)?;
-    let half = u8::from(SECOND_FACE_PICTURES.contains(&face));
+    let palette = rom.pointer(d::FACE_PORTRAIT_PALETTES + 2 * u32::from(face), PALETTE_BANK)?;
+    let half = half_of(rom, d::FACE_PORTRAIT_HALVES, face)?;
     let cells = if half == 0 { &PICTURE } else { &SECOND_PICTURE };
     picture(rom, &set, ("face_portrait_pointers", face), palette, cells, half)
 }
@@ -293,7 +279,7 @@ mod tests {
         assert_eq!(d::OBJECT_PORTRAIT_PALETTES_SIZE / 2, 40);
     }
 
-    /// A ROM with one object (number 1) whose set is 32 tiles, tile `n` having the byte `n + 1`
+    /// A ROM with one object and three faces sharing a set of 32 tiles, tile `n` having the byte `n + 1`
     /// in every byte of its plane 0, `0xFF` in its plane 1 when it is in the second half, and
     /// 0 in the others; `halves` is the first byte of the half table.
     fn rom_of_a_set(halves: u8) -> Vec<u8> {
@@ -316,9 +302,19 @@ mod tests {
         rom_with(&[
             (d::OBJECT_PORTRAIT_POINTERS + PICTURE_ENTRY, &entry),
             (d::OBJECT_PORTRAIT_PALETTES + 2, &0xD000_u16.to_le_bytes()),
+            (d::FACE_PORTRAIT_POINTERS + PICTURE_ENTRY * 0x23, &entry),
+            (d::FACE_PORTRAIT_POINTERS + PICTURE_ENTRY * 0x24, &entry),
+            (d::FACE_PORTRAIT_POINTERS + PICTURE_ENTRY * 0x61, &entry),
+            (d::FACE_PORTRAIT_PALETTES + 2 * 0x23, &0xD220_u16.to_le_bytes()),
+            (d::FACE_PORTRAIT_PALETTES + 2 * 0x24, &0xD220_u16.to_le_bytes()),
+            (d::FACE_PORTRAIT_PALETTES + 2 * 0x61, &0xD220_u16.to_le_bytes()),
+            (d::FACE_PORTRAIT_HALVES + 4, &[1 << 3]),
+            (d::FACE_PORTRAIT_HALVES + 12, &[1 << 1]),
+            (d::OBJECT_PORTRAIT_PALETTES + 2 * 28, &0xD000_u16.to_le_bytes()),
             (d::OBJECT_PORTRAIT_HALVES, &[halves]),
             (0x16_8000, &stream),
             (0x09_D000, &[0, 0, 0x1F, 0]),
+            (0x09_D220, &[0, 0, 0xE0, 0x03]),
         ])
     }
 
@@ -338,6 +334,25 @@ mod tests {
         // The other objects' bits do not matter
         let other = object_portrait(RomView::new(&rom_of_a_set(0b1111_1101)).unwrap(), 1).unwrap();
         assert_eq!(other.half, 0);
+    }
+
+    #[test]
+    fn the_namekian_corner_portraits_use_the_roms_halves_and_palette() {
+        let mut rom = rom_of_a_set(0);
+        let view = RomView::new(&rom).unwrap();
+        for (face, second) in [(0x23, true), (0x24, false), (0x61, true)] {
+            let picture = face_portrait(view, face).unwrap();
+            assert!(picture.pixels.iter().any(|&pixel| pixel != 0), "face {face:02X}");
+            assert_eq!(picture.palette[1], 0x03E0, "face {face:02X} needs the green palette");
+            assert!(
+                picture.pixels.iter().all(|&pixel| (pixel & 2 != 0) == second),
+                "face {face:02X} took its tiles from the other half"
+            );
+        }
+        let at = view.offset(d::FACE_PORTRAIT_HALVES + 4).unwrap();
+        rom[at] ^= 1 << 3;
+        let picture = face_portrait(RomView::new(&rom).unwrap(), 0x23).unwrap();
+        assert!(picture.pixels.iter().all(|&pixel| pixel & 2 == 0));
     }
 
     #[test]

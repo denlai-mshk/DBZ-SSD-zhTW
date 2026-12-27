@@ -4,6 +4,7 @@
 use super::poses::{self, Pose};
 use super::{ArtSource, ArtState, Conditions};
 use crate::art_index::{ArtIndex, Object, Palette, Picture};
+use crate::bgart::{BgArt, BgImage};
 use crate::pack::{Asset, Index, Manifest, Mode, Pack, PoseVariant, word_key};
 use crate::world::{HudPlacement, Rom, WideOptions, WideRenderer};
 use crate::{Fate, HdOptions, ItemKey, Look, Renderer, SpriteLine, TallyLayer};
@@ -106,6 +107,46 @@ pub(super) fn options(scale: u32) -> HdOptions {
 pub(super) fn pixel(frame: &crate::HdFrame, x: usize, y: usize) -> [u8; 3] {
     let at = (y * frame.width as usize + x) * 4;
     [frame.rgba[at], frame.rgba[at + 1], frame.rgba[at + 2]]
+}
+
+#[test]
+fn colour_numbering_releases_backgrounds_evicted_by_the_memory_budget() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut state = ArtState::new(pack_of(dir.path(), vec![], ArtIndex::default()));
+    let layer = || BgImage {
+        art: BgArt::Whole(super::Image::new(1, 1, vec![10, 20, 30, 255])),
+        base: None,
+        source: None,
+    };
+    let first = Arc::new(layer());
+    let evicted = Arc::downgrade(&first);
+    state.bg_images.insert(0, Some(Arc::clone(&first)), 4);
+    let colours = state.numbered_colours(&first).unwrap();
+    assert!(Arc::ptr_eq(&colours, &state.numbered_colours(&first).unwrap()));
+    let old_colours = Arc::downgrade(&colours);
+    drop(colours);
+    drop(first);
+
+    state.bg_images.insert(1, Some(Arc::new(layer())), 4);
+    assert!(evicted.upgrade().is_none(), "the evicted layer still takes memory");
+    state.colourings(&[], 0);
+    assert!(old_colours.upgrade().is_none(), "the evicted layer's colours still take memory");
+}
+
+#[test]
+fn colour_numbering_does_not_pin_tiled_field_art() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut state = ArtState::new(pack_of(dir.path(), vec![], ArtIndex::default()));
+    let tile = Arc::new(super::Image::new(1, 1, vec![10, 20, 30, 255]));
+    let old_tile = Arc::downgrade(&tile);
+    let layer = Arc::new(BgImage {
+        art: BgArt::Tiled([((0, 0), tile)].into_iter().collect()),
+        base: None,
+        source: None,
+    });
+    assert!(state.numbered_colours(&layer).is_none());
+    drop(layer);
+    assert!(old_tile.upgrade().is_none(), "the previous map still holds a decoded tile");
 }
 
 #[test]

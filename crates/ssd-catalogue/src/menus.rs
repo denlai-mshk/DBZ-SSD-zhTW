@@ -5,10 +5,7 @@ use crate::Catalogue;
 use crate::translation::{self, Translation};
 use ssd_menus::{CharacterLabel, CommandLabel, Growth, Labels, ObjectLabel, StatusLabels};
 
-/// The face index of each character, in the order of the catalogue's characters (the second byte of its party
-/// record, which the field menu uses for the corner face). Measured on the field menu: Goku 00, Piccolo 01, Gohan
-/// 09, Krillin 0A, Tien 0B, Yamcha 0C, Chiaotzu 0D, Vegeta 50 and Dende 61. Nail, Tsumuri and Maima have not been
-/// seen in a party yet, so they have no face (`docs/re/data/menus.md`, "Corner faces").
+/// The HD menus' face index for each character in catalogue order (`docs/re/data/menus.md`, "Corner faces").
 const CHARACTER_FACES: [Option<u8>; 12] = [
     Some(0x00),
     Some(0x09),
@@ -19,8 +16,8 @@ const CHARACTER_FACES: [Option<u8>; 12] = [
     Some(0x0D),
     Some(0x50),
     None,
-    None,
-    None,
+    Some(0x23),
+    Some(0x24),
     Some(0x61),
 ];
 

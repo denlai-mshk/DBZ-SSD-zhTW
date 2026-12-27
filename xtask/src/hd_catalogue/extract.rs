@@ -12,7 +12,7 @@ use std::path::Path;
 /// poses whose tile data is short, a stream that does not decode, a pose with no pixel. They are
 /// listed in the catalogue's problems and their entries carry a note.
 const FACE_PALETTE_NOTE: &str =
-    "native colours: the corner-face palette (object 28), the screen's palette varies";
+    "native colours: a corner-face palette from this set; the screen's palette varies";
 
 /// The text of `palette` as `#RRGGBB` for each colour.
 fn hex_palette(words: &[u16; 16]) -> Vec<String> {

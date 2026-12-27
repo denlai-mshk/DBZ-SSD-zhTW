@@ -59,7 +59,7 @@ use rayon::prelude::*;
 use rustc_hash::FxHashMap;
 use ssd_oracle::{FrameLog, LineRegs};
 use std::collections::VecDeque;
-use std::sync::Arc;
+use std::sync::{Arc, Weak};
 
 /// `ArtPixel::picture` of a pixel with no picture art.
 pub(crate) const NO_PICTURE: u32 = u32::MAX;
@@ -791,9 +791,8 @@ pub(crate) struct ArtState {
     pub(crate) binder: Option<Binder<'static>>,
     /// Whether [`ArtStats::drawn`] is filled.
     pub(crate) measure: bool,
-    /// The layers' art numbered by its colours, kept for the last pictures drawn (see [`ArtState::colourings`]), and
-    /// whether the table transfers are made that way (`transfer_cache`).
-    numbered: Vec<(Arc<BgImage>, Option<Arc<Colours>>)>,
+    /// The layers' numbered colours, without keeping the decoded art alive past its cache budget.
+    numbered: Vec<(Weak<BgImage>, Option<Arc<Colours>>)>,
     pub(crate) transfer_cache: bool,
     /// Draw the backgrounds' art alone (no poses, portraits or shadows): what an audit compares the
     /// layers' colours with the original's by.
@@ -1863,6 +1862,7 @@ impl ArtState {
     /// (`numbered`); a fade, a tiled art and a picture with too many colours are applied to each colour as it is drawn.
     /// With `transfer_cache` off every table transfer is applied so: the reference `bench-hd --check` compares with.
     fn colourings(&mut self, images: &[Option<Arc<BgImage>>], hidden: u128) -> Vec<Colouring> {
+        self.numbered.retain(|(source, _)| source.strong_count() != 0);
         let mut colourings = Vec::with_capacity(images.len());
         for (slot, image) in images.iter().enumerate() {
             let Some(image) = image else {
@@ -1891,21 +1891,19 @@ impl ArtState {
     }
 
     /// The colours of a picture of a layer's art, numbered (see [`Colours`]): `None` for a tiled art and for a picture
-    /// with too many colours. The last pictures numbered are kept, so a picture is numbered once while it is drawn.
+    /// with too many colours. Keeps the result while the layer is cached, up to the last pictures numbered.
     fn numbered_colours(&mut self, image: &Arc<BgImage>) -> Option<Arc<Colours>> {
-        if let Some((_, colours)) =
-            self.numbered.iter().find(|(source, _)| Arc::ptr_eq(source, image))
+        let BgArt::Whole(art) = &image.art else { return None };
+        let source = Arc::downgrade(image);
+        if let Some((_, colours)) = self.numbered.iter().find(|(cached, _)| cached.ptr_eq(&source))
         {
             return colours.clone();
         }
-        let colours = match &image.art {
-            BgArt::Whole(art) => Colours::of(art).map(Arc::new),
-            BgArt::Tiled(_) => None,
-        };
+        let colours = Colours::of(art).map(Arc::new);
         if self.numbered.len() >= NUMBERED_PICTURES {
             self.numbered.remove(0);
         }
-        self.numbered.push((Arc::clone(image), colours.clone()));
+        self.numbered.push((source, colours.clone()));
         colours
     }
 
