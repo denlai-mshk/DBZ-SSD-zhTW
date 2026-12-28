@@ -247,9 +247,9 @@ coming back ends it. Back goes to the battle's command window. A battle offers n
 
 The pictures: a picture box shows its object's picture (the HD art when the pack holds it, the original's pixels
 otherwise), and stays empty, never with a placeholder text, when nothing is under the cursor. The corner portraits are
-the original's faces: Goku, Piccolo, Gohan, Krillin, Tien, Yamcha, Chiaotzu, Vegeta and Dende are drawn from their
-picture sets in the corner palette; Nail, Tsumuri and Maima have no face yet, as no party with them has been seen. The
-objects with no price (the story's helpers and the Dragon Balls) show no figure, where the original draws a kanji mark
+decoded from their ROM picture sets in each face's own palette, including Nail, Tsumuri, Maima and Dende. Missing
+or empty HD art falls back to that portrait. Objects with no price (the story's helpers and the Dragon Balls) show no
+figure, where the original draws a kanji mark
 that the menu does not draw yet. Four objects (Yemma, Baba, 27 and Goku) have a run-time slot in their help that the
 original fills from a message: the menu shows an ellipsis there. `menu-test items` checks all of this (the `pictures`
 check names each gap).

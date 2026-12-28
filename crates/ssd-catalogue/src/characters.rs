@@ -219,6 +219,22 @@ mod tests {
     }
 
     #[test]
+    fn the_namekian_menu_portraits_follow_the_party_unit_table() {
+        let rom = rom();
+        let catalogue = crate::Catalogue {
+            characters: read(RomView::new(&rom).unwrap()).unwrap(),
+            enemies: Vec::new(),
+            encounters: Vec::new(),
+            cards: crate::CardRules::from_table([1; 32]),
+            attacks: Vec::new(),
+            items: Vec::new(),
+        };
+        let labels = crate::menu_labels(&catalogue);
+        let faces: Vec<_> = labels.characters[8..].iter().map(|label| label.face).collect();
+        assert_eq!(faces, [Some(0x22), Some(0x23), Some(0x24), Some(0x61)]);
+    }
+
+    #[test]
     fn the_characters_from_id_8_but_11_take_a_row_of_the_unit_table() {
         let rom = rom();
         let characters = read(RomView::new(&rom).unwrap()).unwrap();

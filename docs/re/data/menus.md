@@ -216,17 +216,14 @@ colour 0 is transparent. Checked against the original's screen: for four objects
 the palette of that object, and the grid reproduces Bulma's picture.
 
 **Corner faces.** The field menu's corner portraits are drawn from the face table `face_portrait_pointers` (`02:A3B4`, three
-bytes per face index: the 24-bit address of the compressed set, word then bank). The decoder is the same as the objects'
-(`01:CA98`, `00:C559`), and the set's first picture (tiles 0 to 7 and 16 to 23) or its second (tiles 8 to 15 and 24 to 31)
-is drawn: the second for the indexes 09, 0A, 0C, 50 and 61 (measured by the tiles in video memory after the menu opens, with
-one character alone in the party). The face index is the second byte of the character's party record (`$0B01 + 32 × slot`,
-the slots of the nine party records): Goku 00, Piccolo 01, Gohan 09, Krillin 0A, Tien 0B, Yamcha 0C, Chiaotzu 0D,
-Vegeta 50, Dende 61. The face index of Nail, Tsumuri and Maima has not been seen in a party yet. The corners are drawn in
-the colour row 6 of the field menu, which holds the palette of object 28 (`09:D200`): an exact match of each face's pixels
-against the rendered frame of the Namek party (five corners) and of Goku's corner. Piccolo's corner is drawn in the colour
-row 7, object 29's palette (`09:D220`), as the frame of the starting party with Piccolo shows (one-unit rounding aside).
-The palette of Dende's, Vegeta's and the other faces that were not in a measured frame is row 6, not measured. The catalogue reads the table
-and the palette; `menu-test items` (`pictures`) checks the faces and names the three that are not known.
+bytes per face index: the 24-bit address of the compressed set, word then bank). They use the same decoder as the
+objects (`01:CA98`, `00:C559`). `face_portrait_halves` (`02:A57C`, read at `01:CA13`) selects the first or second
+picture with one bit per face (least significant bit first). `face_portrait_palettes` (`02:A284`) points to each
+face's 16-colour row in bank `$09`. Most party faces use `09:D200` (row 6); Piccolo, Nail, Tsumuri, Maima and Dende use
+`09:D220` (row 7). The face index is the second byte of the character's party record (`$0B01 + 32 × slot`).
+The HD menus read the twelve playable characters' unit ids from `party_unit_ids` (`00:8AE5`), which gives
+`22` for Nail, `23` for Tsumuri, `24` for Maima and `61` for Dende. `menu-test items` (`pictures`) checks
+all twelve portraits.
 
 **Help text.** `item_help_pointers` (bank `$07`) gives the text of each object: lines of tiles, each line ended by `$FF`, a
 page ended by an empty line. The help window shows the first page (at most three lines). The codes the catalogue cannot
@@ -504,8 +501,7 @@ replay is re-played with the same keeper; the final state (work RAM and the bag)
 ## Open
 
 - What `$25` = `$0F` counts (about 18 frames, then 1) and `$0D67`/`$0D60` precisely; screens 5, 11 to 16 and 18 to 29.
-- The face index of Nail, Tsumuri and Maima (see "Corner faces"); the use of the second picture of each object (tiles 8 to 15
-  and 24 to 31).
+- The use of the second picture of each object (tiles 8 to 15 and 24 to 31).
 - The kanji mark of the price box of the objects with no price (tile `$2F`, drawn by `01:CACB`) and the run-time slots of the
   help texts (`$FC`, `$43`, filled in by messages): the menu shows nothing and an ellipsis there.
 - The effects of ids 27 to 31.

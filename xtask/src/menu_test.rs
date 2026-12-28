@@ -2590,11 +2590,9 @@ fn record_snapshots(rom: &[u8], base: &[u8], dir: &Path, out: &mut String) -> an
 const RUNTIME_HELP: [u8; 4] = [10, 11, 27, 28];
 /// The objects with no price: the original's price box holds a kanji mark there, which the menu does not draw yet.
 const NO_PRICE: [u8; 11] = [23, 24, 26, 32, 33, 34, 35, 36, 37, 38, 39];
-/// The characters whose corner face is not measured yet (Nail, Tsumuri and Maima: no party seen with them).
-const UNSEEN_FACES: [usize; 3] = [8, 9, 10];
 
 /// The pictures, prices and help the item and corner menus show, checked against the ROM: every object has its
-/// picture and a help text with no placeholder in it, and every character with a measured face has its corner
+/// picture and a help text with no placeholder in it, and every playable character has its corner
 /// picture. The named gaps are printed; any other gap fails the check.
 fn pictures_check(rom: &[u8], out: &mut String) -> anyhow::Result<bool> {
     let catalogue = ssd_catalogue::Catalogue::from_rom(rom)?;
@@ -2633,21 +2631,14 @@ fn pictures_check(rom: &[u8], out: &mut String) -> anyhow::Result<bool> {
     }
     for (index, character) in labels.characters.iter().enumerate() {
         let name = &character.name;
-        match character.face {
-            Some(face) => report.check(
-                ssd_catalogue::face_portrait(view, face).is_ok(),
-                &format!("character {index} ({name}): its corner face {face:02X}"),
-            ),
-            None => {
-                report.check(
-                    UNSEEN_FACES.contains(&index),
-                    &format!("character {index} ({name}): a corner face"),
-                );
-                if UNSEEN_FACES.contains(&index) {
-                    writeln!(out, "gap: character {index} ({name}): corner face not measured yet")?;
-                }
-            }
-        }
+        let Some(face) = character.face else {
+            report.check(false, &format!("character {index} ({name}): a corner face"));
+            continue;
+        };
+        report.check(
+            ssd_catalogue::face_portrait(view, face).is_ok(),
+            &format!("character {index} ({name}): its corner face {face:02X}"),
+        );
     }
     let ok = report.passed();
     writeln!(out, "{} pictures", if ok { "ok  " } else { "FAIL" })?;

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- The HD party menus show Nail's, Tsumuri's and Maima's portraits and use the ROM's own portrait halves and palettes,
+  including the green palette for Dende. If HD portrait art is missing or blank, the menus show the ROM portrait.
+
 ## 0.3.17 (2026-11-27)
 
 ### HD art
